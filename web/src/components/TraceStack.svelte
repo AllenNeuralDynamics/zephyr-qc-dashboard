@@ -8,7 +8,7 @@
   import { onMount, untrack } from "svelte";
   import { app } from "../lib/app.svelte";
   import { decimate, visibleRange } from "../lib/decimate";
-  import { formatDuration, formatPct, formatValue } from "../lib/format";
+  import { formatDuration, formatPct, formatSpan, formatValue } from "../lib/format";
   import { MEASURE_BY_NAME, type MeasureName } from "../lib/measures";
   import type { QcWindow, Values } from "../lib/qc";
   import type { Prediction } from "../lib/session";
@@ -44,6 +44,8 @@
   let range: [number, number] = [0, 1];
   let builtFor: Prediction | null = null;
   let hovered = $state<number | null>(null);
+  /** the time grid of the charts: seconds per division, that division's width in px, seconds in view */
+  let grid = $state<{ s: number; px: number; view: number } | null>(null);
 
   const t0 = $derived(pred.time[0] ?? 0);
   const rel = $derived(Float64Array.from(pred.time, (t) => t - t0));
@@ -102,7 +104,16 @@
 
   const timeAxis = (show: boolean) =>
     axis(show ? "time (m:ss from start)" : "", {
-      values: (_u: uPlot, ticks: number[]) => ticks.map((t) => (show ? formatDuration(t) : "")),
+      values: (u: uPlot, ticks: number[]) => {
+        // every chart shares this x scale and grid, so the bottom axis' tick spacing is the scale bar
+        if (show && ticks.length > 1) {
+          const s = ticks[1] - ticks[0];
+          const px = Math.abs(u.valToPos(ticks[1], "x") - u.valToPos(ticks[0], "x"));
+          const view = (u.scales.x.max ?? 0) - (u.scales.x.min ?? 0);
+          if (!grid || grid.s !== s || Math.abs(grid.px - px) > 0.5 || Math.abs(grid.view - view) > 1e-6) grid = { s, px, view };
+        }
+        return ticks.map((t) => (show ? formatDuration(t) : ""));
+      },
       size: show ? 36 : 8,
     });
 
@@ -371,6 +382,12 @@
 <div class="stack">
   <div class="tools faint">
     <span>Drag to zoom · double-click to reset · click a window below to zoom to it</span>
+    {#if grid}
+      <span class="scale" title="Distance between neighbouring vertical grid lines, on every chart below; it changes as you zoom">
+        <i class="bar" style:width="{grid.px}px"></i>
+        <b class="mono">{formatSpan(grid.s)}</b> per grid division · {formatSpan(grid.view)} in view
+      </span>
+    {/if}
     <span class="spacer"></span>
     <label
       class="rw"
@@ -464,6 +481,20 @@
     gap: 8px;
     font-size: 12px;
     min-height: 24px;
+  }
+  .scale {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-2);
+  }
+  .bar {
+    display: inline-block;
+    height: 6px;
+    min-width: 2px;
+    max-width: 240px;
+    border: 1.5px solid var(--text-2);
+    border-top: 0;
   }
   .hov {
     color: var(--text);

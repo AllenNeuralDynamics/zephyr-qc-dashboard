@@ -63,6 +63,15 @@ export function formatDuration(s: number | null | undefined): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
+/** A length of time as a round label: `0.5 s`, `30 s`, `5 min`, `2 h` (for scale bars, so no m:ss). */
+export function formatSpan(s: number | null | undefined): string {
+  if (isMissing(s) || !(s > 0)) return DASH;
+  const n = (v: number) => String(Math.round(v * 100) / 100);
+  if (s < 60) return `${n(s)} s`;
+  if (s < 3600) return `${n(s / 60)} min`;
+  return `${n(s / 3600)} h`;
+}
+
 /** An integer count with thousands separators. */
 export function formatCount(n: number | null | undefined): string {
   return isMissing(n) ? DASH : Math.round(n).toLocaleString("en-US");

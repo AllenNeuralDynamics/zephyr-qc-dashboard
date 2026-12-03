@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatDate, formatLocalTime, formatPct, formatValue } from "./format";
+import { formatCount, formatDate, formatLocalTime, formatPct, formatSpan, formatValue } from "./format";
 
 describe("formatPct", () => {
   it("shows a dash for a missing percentile", () => expect(formatPct(null)).toBe("—"));
@@ -30,4 +30,17 @@ describe("formatDate", () => {
     expect(formatDate("2025-12-09 19:10:07.997150+00:00")).toBe("2025-12-09"));
   it("reads ISO with Z", () => expect(formatDate("2025-12-09T19:10:07.997150Z")).toBe("2025-12-09"));
   it("shows a dash for null", () => expect(formatDate(null)).toBe("—"));
+});
+
+describe("formatSpan", () => {
+  it("picks round units for scale bars", () => {
+    expect(formatSpan(0.5)).toBe("0.5 s");
+    expect(formatSpan(30)).toBe("30 s");
+    expect(formatSpan(120)).toBe("2 min");
+    expect(formatSpan(7200)).toBe("2 h");
+  });
+  it("is a dash for nothing", () => {
+    expect(formatSpan(null)).toBe("—");
+    expect(formatSpan(0)).toBe("—");
+  });
 });
