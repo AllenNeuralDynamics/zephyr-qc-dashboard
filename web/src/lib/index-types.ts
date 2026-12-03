@@ -35,6 +35,8 @@ export interface IndexRow {
   e: string[];
   /** acquisition start, ISO UTC */
   t: string | null;
+  /** the instrument has a sniff detector (from the raw session's instrument record); null = unknown */
+  sn: boolean | null;
   /** camera used for inference */
   c: string | null;
   /** network checkpoint SHA-256 */

@@ -46,6 +46,23 @@ describe("metadataSource", () => {
     expect(refs[0].date).toBe("2025-12-09T19:10:07Z");
   });
 
+  it("takes the sniff flag from the raw session's instrument, not the derived asset's", async () => {
+    const derived = { ...records[0], instrument: { components: [{ name: "harp_sniff_detector" }] } };
+    const raw = (components: { name: string }[]) => ({ name: "788731_2025-12-09_19-10-07", instrument: { components } });
+    const run = async (rawRec: object | null) =>
+      (
+        await metadataSource.list(
+          fakeFetch((url) => {
+            const filter = JSON.parse(new URL(url).searchParams.get("filter")!);
+            return JSON.stringify(filter.name ? (rawRec ? [rawRec] : []) : [derived]);
+          }),
+        )
+      )[0].sniff;
+    expect(await run(raw([{ name: "harp_sniff_detector" }]))).toBe(true);
+    expect(await run(raw([{ name: "harp_behavior" }]))).toBe(false);
+    expect(await run(null)).toBeNull();
+  });
+
   it("has no date when the raw session is not in DocDB", async () => {
     const f = fakeFetch((url) =>
       url.startsWith("https://api.allenneuraldynamics.org")

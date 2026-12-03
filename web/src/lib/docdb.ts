@@ -17,6 +17,7 @@ export const PROJECTION = {
   "acquisition.subject_id": 1,
   "acquisition.instrument_id": 1,
   "instrument.instrument_id": 1,
+  "instrument.components.name": 1,
   "acquisition.experimenters": 1,
   "acquisition.acquisition_start_time": 1,
   "data_description.source_data": 1,
@@ -70,10 +71,19 @@ export interface AssetMeta {
   rig: string | null;
   experimenters: string[];
   date: string | null;
+  /** the instrument has a sniff detector (a component named `*sniff*`); null without an instrument record */
+  sniff: boolean | null;
   rawSession: string | null;
 }
 
 const str = (v: unknown): string | null => (v === null || v === undefined || v === "" ? null : String(v));
+
+/** Whether the instrument configuration lists a sniff detector (`harp_sniff_detector`); null if it lists no components. */
+export function hasSniffDetector(doc: DocDbRecord): boolean | null {
+  const comps = doc.instrument?.components;
+  if (!Array.isArray(comps) || !comps.length) return null;
+  return comps.some((c: DocDbRecord) => /sniff/i.test(String(c?.name ?? "")));
+}
 
 export function assetMeta(doc: DocDbRecord): AssetMeta {
   const acq = doc.acquisition ?? {};
@@ -85,6 +95,7 @@ export function assetMeta(doc: DocDbRecord): AssetMeta {
     rig: str(acq.instrument_id) ?? str(doc.instrument?.instrument_id),
     experimenters: Array.isArray(acq.experimenters) ? acq.experimenters.map(String) : [],
     date: parseDate(acq.acquisition_start_time),
+    sniff: hasSniffDetector(doc),
     rawSession: Array.isArray(source) && source.length ? String(source[0]) : null,
   };
 }

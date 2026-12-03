@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, type IndexDeps } from "./indexer";
-import type { Index, SessionRef } from "./index-types";
+import type { Index, IndexRow, SessionRef } from "./index-types";
 import type { Network } from "./networks";
 import { parseQcReport, parseReference, type QcReport } from "./qc";
 import { qcFixture, referenceFixture } from "./fixtures/load";
@@ -23,6 +23,7 @@ const session = (id: string, over: Partial<SessionRef> = {}): SessionRef => ({
   experimenters: ["jason.lee"],
   date: `2025-12-0${id.length % 9}T19:10:07Z`,
   rawSession: "788731_2025-12-09_19-10-07",
+  sniff: true,
   camera: "FaceCamera",
   sha: null,
   networkLocation: null,
@@ -90,9 +91,9 @@ describe("buildIndex", () => {
       source: "test",
       networks: { [SHA]: { label: "all-cameras/cv_0/seed-17", ref: "https://ref/a" } },
       sessions: [
-        { id: "a", b: "https://b/a/", st: "video", raw: null, s: "1", r: null, e: [], t: null, c: null, n: SHA, d: 1, w: 5, m: {}, png: false },
-        { id: "bb", b: "https://b/bb/", st: "video", raw: null, s: "1", r: null, e: [], t: null, c: null, n: null, d: null, w: 0, m: {}, png: false, err: "boom" },
-        { id: "gone", b: "https://b/gone/", st: "video", raw: null, s: "1", r: null, e: [], t: null, c: null, n: null, d: null, w: 0, m: {}, png: false },
+        { id: "a", b: "https://b/a/", st: "video", raw: null, s: "1", r: null, e: [], t: null, sn: true, c: null, n: SHA, d: 1, w: 5, m: {}, png: false },
+        { id: "bb", b: "https://b/bb/", st: "video", raw: null, s: "1", r: null, e: [], t: null, sn: true, c: null, n: null, d: null, w: 0, m: {}, png: false, err: "boom" },
+        { id: "gone", b: "https://b/gone/", st: "video", raw: null, s: "1", r: null, e: [], t: null, sn: true, c: null, n: null, d: null, w: 0, m: {}, png: false },
       ],
     };
     const { d, calls } = deps();
@@ -117,10 +118,19 @@ describe("buildIndex", () => {
     expect(retry.calls.qc.length).toBe(1);
   });
 
+  it("re-reads rows from an older index that has no sniff flag, and carries the flag", async () => {
+    const old = { id: "a", b: "https://b/a/", st: "video", raw: null, s: "1", r: null, e: [], t: null, c: null, n: SHA, d: 1, w: 5, m: {}, png: false } as unknown as IndexRow;
+    const prev: Index = { v: 1, generated: "x", source: "t", networks: { [SHA]: { label: "l", ref: "r" } }, sessions: [old] };
+    const { d, calls } = deps();
+    const [row] = (await buildIndex([session("a", { sniff: false })], prev, d, opts)).sessions;
+    expect(row.sn).toBe(false);
+    expect(calls.qc.length).toBe(1);
+  });
+
   it("re-indexes a reused row when its network gained a reference since", async () => {
     const prev: Index = {
       v: 1, generated: "x", source: "t", networks: {},
-      sessions: [{ id: "a", b: "https://b/a/", st: "video", raw: null, s: "1", r: null, e: [], t: null, c: null, n: SHA, d: 1, w: 5, m: {}, png: false }],
+      sessions: [{ id: "a", b: "https://b/a/", st: "video", raw: null, s: "1", r: null, e: [], t: null, sn: true, c: null, n: SHA, d: 1, w: 5, m: {}, png: false }],
     };
     const { d, calls } = deps();
     const [row] = (await buildIndex([session("a")], prev, d, opts)).sessions;

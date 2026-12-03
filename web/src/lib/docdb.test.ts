@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { assetMeta, parseDate, queryDocDb, zephyrProcesses } from "./docdb";
+import { assetMeta, hasSniffDetector, parseDate, queryDocDb, zephyrProcesses } from "./docdb";
 import { fakeFetch } from "./fixtures/fake-fetch";
 
 const [r0, r1, r2] = JSON.parse(readFileSync(new URL("./fixtures/docdb-records.json", import.meta.url), "utf8"));
@@ -27,6 +27,7 @@ describe("assetMeta", () => {
       experimenters: ["jason.lee"],
       date: "2025-12-09T19:10:07Z",
       rawSession: "788731_2025-12-09_19-10-07",
+      sniff: null,
     }));
   it("falls back when optional fields are missing", () => {
     const m = assetMeta(r1);
@@ -72,5 +73,15 @@ describe("queryDocDb", () => {
     expect(JSON.parse(q.get("filter")!)).toEqual({ x: 1 });
     expect(JSON.parse(q.get("projection")!).location).toBe(1);
     expect(q.get("sort")).toBe('{"_id":1}');
+  });
+});
+
+describe("hasSniffDetector", () => {
+  const inst = (...names: string[]) => ({ instrument: { components: names.map((name) => ({ name })) } });
+  it("is true when the instrument lists a sniff detector", () => expect(hasSniffDetector(inst("harp_behavior", "harp_sniff_detector"))).toBe(true));
+  it("is false when it lists components but none is a sniff detector", () => expect(hasSniffDetector(inst("harp_behavior", "FaceCamera"))).toBe(false));
+  it("is unknown without an instrument record", () => {
+    expect(hasSniffDetector({})).toBeNull();
+    expect(hasSniffDetector(inst())).toBeNull();
   });
 });

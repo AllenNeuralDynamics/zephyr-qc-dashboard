@@ -50,6 +50,7 @@
         <th>Experimenter</th>
         <th>Raw session</th>
         <th>Camera</th>
+        <th title="Whether the rig's instrument configuration lists a sniff detector (✓), does not (–), or is unknown (?)">Sniff</th>
         <th>Network</th>
         {#each judged as m (m.name)}
           <th
@@ -76,6 +77,9 @@
             {r.raw ?? DASH}
           </td>
           <td>{r.c ?? DASH}</td>
+          <td class="sniff" title={r.sn === true ? "Instrument has a sniff detector" : r.sn === false ? "No sniff detector in the instrument" : "Instrument record not available"}>
+            {r.sn === true ? "✓" : r.sn === false ? "–" : "?"}
+          </td>
           <td class="mono ellipsis" title={app.networkLabel(r.n) ?? r.n ?? ""}>
             {#if app.networkLabel(r.n)}{app.networkLabel(r.n)}{:else}<span class="faint" title="No reference for this network">{r.n ? r.n.slice(0, 8) : DASH}</span>{/if}
           </td>
@@ -91,6 +95,9 @@
 </div>
 
 <style>
+  .sniff {
+    text-align: center;
+  }
   .wrap {
     flex: 1;
     min-height: 0;

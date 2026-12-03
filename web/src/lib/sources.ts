@@ -24,13 +24,14 @@ export const metadataSource: Source = {
   name: "metadata",
   async list(f: Fetch = fetch) {
     const docs = await queryDocDb(ZEPHYR_FILTER, f);
-    // the session date is always the raw asset's acquisition start, from its own record
+    // the session date and the sniff detector come from the raw asset's own records
     const raws = [...new Set(docs.map((d) => assetMeta(d).rawSession).filter((s): s is string => !!s))];
-    const rawDate = new Map((await recordsByName(raws, f)).map((d) => [String(d.name), assetMeta(d).date]));
+    const rawInfo = new Map((await recordsByName(raws, f)).map((d) => [String(d.name), assetMeta(d)]));
     const out: SessionRef[] = [];
     for (const doc of docs) {
       const derived = assetMeta(doc);
-      const meta = { ...derived, date: (derived.rawSession && rawDate.get(derived.rawSession)) ?? null };
+      const raw = derived.rawSession ? rawInfo.get(derived.rawSession) : undefined;
+      const meta = { ...derived, date: raw?.date ?? null, sniff: raw?.sniff ?? null };
       const procs = zephyrProcesses(doc);
       procs.forEach((p, i) => {
         // the output files are named by the QC file the record names, else by the video it read

@@ -65,7 +65,7 @@
     const r = row;
     const p = pred;
     sniff = null;
-    if (!r?.raw || !p) return;
+    if (!r?.raw || !p || r.sn === false) return;
     let alive = true;
     sniff = { state: "loading" };
     loadSniff(r.raw, p, { readSniff })
@@ -101,7 +101,9 @@
         {#if refState === "failed"}<span class="badge warn">reference could not be loaded</span>{/if}
       </div>
       <div class="sniff faint">
-        {#if !row.raw}
+        {#if row.sn === false}
+          No sniff detector in this session's instrument configuration.
+        {:else if !row.raw}
           No raw session id: cannot look for a sniff sensor.
         {:else if !sniff || sniff.state === "loading"}
           Looking for a sniff sensor in the processed behavior asset…

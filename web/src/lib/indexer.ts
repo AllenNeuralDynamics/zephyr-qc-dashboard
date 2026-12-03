@@ -22,6 +22,7 @@ const baseRow = (s: SessionRef): IndexRow => ({
   r: s.rig,
   e: s.experimenters,
   t: s.date,
+  sn: s.sniff,
   c: s.camera,
   n: s.sha,
   d: null,
@@ -52,7 +53,8 @@ export async function buildIndex(
 
   const rows = await mapLimit(refs, 8, async (s): Promise<IndexRow> => {
     const before = old.get(s.id);
-    if (before && !before.err && !opts.full && !gainedReference(before)) return before;
+    // rows from an older index lack `sn`: re-read them once
+    if (before && !before.err && !opts.full && !gainedReference(before) && before.sn !== undefined) return before;
     const row = baseRow(s);
     try {
       const qc = await deps.loadQc(fileUrl(row, ".qc.json"));

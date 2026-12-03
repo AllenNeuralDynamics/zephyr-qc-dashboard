@@ -54,6 +54,7 @@ export async function loadS3Session(folder: S3Folder, f: Fetch = fetch): Promise
     r: meta?.rig ?? null,
     e: meta?.experimenters ?? [],
     t: meta?.date ?? null,
+    sn: meta?.sniff ?? null,
     c: p.camera,
     n: p.sha,
     d: null,

@@ -4,7 +4,7 @@ import type { IndexRow } from "./index-types";
 
 const row = (id: string, over: Partial<IndexRow> = {}): IndexRow => ({
   id, b: "", st: "video", raw: `${id}-raw`, s: "A", r: "13A", e: ["x.y"], t: "2025-12-09T19:10:07Z",
-  c: "Face", n: null, d: 1, w: 1, m: {}, png: false, ...over,
+  sn: true, c: "Face", n: null, d: 1, w: 1, m: {}, png: false, ...over,
 });
 
 const rows = [
