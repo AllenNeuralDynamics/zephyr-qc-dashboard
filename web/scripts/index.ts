@@ -1,5 +1,5 @@
 // Build index.json for the dashboard.
-//   npm run index -- [--source metadata|application|both] [--out public/index.json]
+//   npm run index -- [--out public/index.json]
 //                    [--prev <url-or-path>] [--full]
 // Row errors are recorded in the index and do not fail the run; a failed listing does.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,24 +10,17 @@ import { buildIndex } from "../src/lib/indexer.ts";
 import { buildNetworkMap } from "../src/lib/networks.ts";
 import { parseQcReport, parseReference } from "../src/lib/qc.ts";
 import { exists, fetchJson } from "../src/lib/s3.ts";
-import { applicationSource, metadataSource, type Source } from "../src/lib/sources.ts";
+import { metadataSource } from "../src/lib/sources.ts";
 
 const { values } = parseArgs({
   options: {
-    source: { type: "string", default: "both" },
     out: { type: "string", default: "public/index.json" },
     prev: { type: "string" },
     full: { type: "boolean", default: false },
   },
 });
 
-const SOURCES: Record<string, Source[]> = {
-  metadata: [metadataSource],
-  application: [applicationSource],
-  both: [metadataSource, applicationSource],
-};
-const sources = SOURCES[values.source!];
-if (!sources) throw new Error(`--source must be one of ${Object.keys(SOURCES).join(", ")}`);
+const sources = [metadataSource];
 
 async function loadPrev(where: string | undefined): Promise<Index | null> {
   if (!where) return null;
@@ -51,7 +44,7 @@ for (const s of sources) {
   for (const r of refs) if (!listed.has(r.id)) listed.set(r.id, r);
 }
 const prev = await loadPrev(values.prev);
-const networks = await buildNetworkMap();
+const networks = await buildNetworkMap([...listed.values()]);
 console.log(`networks with a reference: ${Object.keys(networks).length}`);
 
 const index = await buildIndex(
@@ -63,7 +56,7 @@ const index = await buildIndex(
     loadRef: async (url) => parseReference(await fetchJson(url)),
     exists: (url) => exists(url),
   },
-  { full: values.full!, source: values.source! },
+  { full: values.full!, source: "metadata" },
 );
 
 const reused = prev ? index.sessions.filter((r) => prev.sessions.includes(r)).length : 0;

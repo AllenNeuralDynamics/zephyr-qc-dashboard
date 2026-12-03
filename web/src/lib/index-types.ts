@@ -13,6 +13,8 @@ export interface SessionRef extends AssetMeta {
   camera: string | null;
   /** Checkpoint SHA-256 from metadata; null when it must be read from the QC report. */
   sha: string | null;
+  /** S3 folder of the network, from metadata; null for older assets. */
+  networkLocation: string | null;
   /** Metadata says the prediction failed. */
   failed: boolean;
 }

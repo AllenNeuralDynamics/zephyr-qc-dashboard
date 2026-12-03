@@ -3,6 +3,7 @@
   import { fileUrl, type IndexRow } from "../lib/index-types";
   import { MEASURES, type MeasureName } from "../lib/measures";
   import { splitReference, TRUTHS, windowPercentiles, type QcReport, type Reference, type TruthName } from "../lib/qc";
+  import { referenceUrlFromFolder } from "../lib/networks";
   import { loadPrediction, loadQc, loadReference, readSniff, type Prediction } from "../lib/session";
   import { loadSniff, type Sniff } from "../lib/behavior";
   import SessionHeader from "./SessionHeader.svelte";
@@ -10,17 +11,26 @@
   import MeasureCompare from "./MeasureCompare.svelte";
   import CalibrationPlot from "./CalibrationPlot.svelte";
 
-  let { id }: { id: string } = $props();
-  const row: IndexRow | undefined = $derived(app.byId.get(id));
+  let { id, adhoc }: { id: string; adhoc?: IndexRow } = $props();
+  const row: IndexRow | undefined = $derived(adhoc ?? app.byId.get(id));
 
   let pred = $state<Prediction | null>(null);
   let qc = $state<QcReport | null>(null);
   let ref = $state<Reference | null>(null);
   let refState = $state<"none" | "loading" | "ready" | "failed">("none");
   let error = $state<string | null>(null);
+  /** a network folder the user typed to compare against instead of the session's own network */
+  let override = $state("");
+  let applied = $state("");
+  const overrideUrl = $derived(applied ? referenceUrlFromFolder(applied) : null);
+  $effect(() => {
+    void id;
+    override = applied = "";
+  });
 
   $effect(() => {
     const r = row;
+    const custom = overrideUrl;
     pred = null;
     qc = null;
     ref = null;
@@ -33,7 +43,7 @@
     loadPrediction(fileUrl(r, ".prediction.parquet"))
       .then((p) => alive && (pred = p))
       .catch((e: Error) => alive && (error = e.message));
-    const refUrl = r.n ? app.index?.networks[r.n]?.ref : undefined;
+    const refUrl = custom ?? app.network(r.n)?.ref;
     refState = refUrl ? "loading" : "none";
     if (refUrl) {
       loadReference(refUrl)
@@ -133,6 +143,25 @@
         <div class="row ctl wrap">
           <h2>Compared with the network's validation windows</h2>
           <span class="spacer"></span>
+          <form
+            class="row"
+            onsubmit={(e) => {
+              e.preventDefault();
+              applied = override;
+            }}
+          >
+            <input
+              type="text"
+              class="mono"
+              size="34"
+              placeholder="Override: s3://bucket/path/to/network-folder"
+              bind:value={override}
+              aria-label="Network folder to compare against"
+              aria-invalid={!!applied && !overrideUrl}
+            />
+            <button class="small" type="submit">Use</button>
+            {#if applied}<button class="small" type="button" onclick={() => (override = applied = "")}>Reset</button>{/if}
+          </form>
           {#if ref}
             <label class="row">
               <span class="faint">Split reference by</span>
@@ -164,7 +193,7 @@
           <div class="faint">Loading the network's reference…</div>
         {:else}
           <div class="notice">
-            No reference for this network{refState === "failed" ? " (it could not be loaded)" : ""}: values are shown without
+            {applied && !overrideUrl ? "That is not an S3 or https link to a network folder" : "No reference for this network"}{refState === "failed" ? " (it could not be loaded)" : ""}: values are shown without
             percentiles or validation windows.
           </div>
         {/if}

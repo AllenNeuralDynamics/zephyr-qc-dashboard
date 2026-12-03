@@ -87,8 +87,15 @@ class AppState {
     replaceQuery({ truth, th: String(threshold) });
   }
 
+  /** networks of sessions opened from an S3 link, which the index does not know */
+  extraNetworks = $state<Record<string, { label: string; ref: string }>>({});
+
+  network(sha: string | null): { label: string; ref: string } | null {
+    return (sha && (this.index?.networks[sha] ?? this.extraNetworks[sha])) || null;
+  }
+
   networkLabel(sha: string | null): string | null {
-    return (sha && this.index?.networks[sha]?.label) || null;
+    return this.network(sha)?.label ?? null;
   }
 
   async load() {

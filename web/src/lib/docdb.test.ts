@@ -43,9 +43,14 @@ describe("zephyrProcesses", () => {
   it("returns one entry per Zephyr video, flagging failures", () => {
     const p = zephyrProcesses(r0);
     expect(p).toEqual([
-      { camera: "Face", sha: "4e03b281768e0f0f42adde829e0d74db803547831e48bb73f62be2016c9e256c", qcJson: "FaceCamera_a.qc.json", failed: false },
-      { camera: "Face", sha: "4e03b281768e0f0f42adde829e0d74db803547831e48bb73f62be2016c9e256c", qcJson: null, failed: true },
+      { camera: "Face", sha: "4e03b281768e0f0f42adde829e0d74db803547831e48bb73f62be2016c9e256c", networkLocation: null, videoStem: null, qcJson: "FaceCamera_a.qc.json", failed: false },
+      { camera: "Face", sha: "4e03b281768e0f0f42adde829e0d74db803547831e48bb73f62be2016c9e256c", networkLocation: null, videoStem: null, qcJson: null, failed: true },
     ]);
+  });
+  it("reads the checksum from the network block of newer assets", () => {
+    const sha = "4e03b281768e0f0f42adde829e0d74db803547831e48bb73f62be2016c9e256c";
+    const doc = { processing: { data_processes: [{ name: "Zephyr breathing prediction", code: { parameters: { camera: "FaceCamera", network: { sha256: sha } } }, output_parameters: null }] } };
+    expect(zephyrProcesses(doc)).toEqual([{ camera: "FaceCamera", sha, networkLocation: null, videoStem: null, qcJson: null, failed: false }]);
   });
   it("is empty for a record without processing", () => expect(zephyrProcesses(r1)).toEqual([]));
 });

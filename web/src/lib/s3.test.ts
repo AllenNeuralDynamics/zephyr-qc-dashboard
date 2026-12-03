@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchJson, fetchRange, httpsUrl, listPrefix, s3Location } from "./s3";
+import { fetchJson, fetchRange, httpsUrl, s3Location } from "./s3";
 import { fakeFetch } from "./fixtures/fake-fetch";
 
 describe("httpsUrl", () => {
@@ -8,27 +8,6 @@ describe("httpsUrl", () => {
       "https://aind-open-data.s3.us-west-2.amazonaws.com/a_b/c.json",
     ));
   it("passes https URLs through", () => expect(httpsUrl("https://x/y")).toBe("https://x/y"));
-});
-
-const page1 = `<?xml version="1.0"?><ListBucketResult><IsTruncated>true</IsTruncated>
-<Contents><Key>p/a&amp;b.json</Key><ETag>&quot;e1&quot;</ETag><Size>10</Size></Contents>
-<CommonPrefixes><Prefix>p/sub1/</Prefix></CommonPrefixes>
-<NextContinuationToken>t1</NextContinuationToken></ListBucketResult>`;
-const page2 = `<?xml version="1.0"?><ListBucketResult><IsTruncated>false</IsTruncated>
-<Contents><Key>p/c.json</Key><ETag>"e2"</ETag><Size>20</Size></Contents>
-<CommonPrefixes><Prefix>p/sub2/</Prefix></CommonPrefixes></ListBucketResult>`;
-
-describe("listPrefix", () => {
-  it("follows continuation tokens and decodes XML entities", async () => {
-    const f = fakeFetch((url) => (url.includes("continuation-token=t1") ? page2 : page1));
-    const out = await listPrefix("bkt", "p/", { delimiter: "/" }, f);
-    expect(out.keys).toEqual([
-      { key: "p/a&b.json", etag: "e1", size: 10 },
-      { key: "p/c.json", etag: "e2", size: 20 },
-    ]);
-    expect(out.prefixes).toEqual(["p/sub1/", "p/sub2/"]);
-    expect(f.calls[0]).toContain("https://bkt.s3.us-west-2.amazonaws.com/?list-type=2&prefix=p%2F&delimiter=%2F");
-  });
 });
 
 describe("s3Location", () => {

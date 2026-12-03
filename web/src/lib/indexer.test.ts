@@ -25,6 +25,7 @@ const session = (id: string, over: Partial<SessionRef> = {}): SessionRef => ({
   rawSession: "788731_2025-12-09_19-10-07",
   camera: "FaceCamera",
   sha: null,
+  networkLocation: null,
   failed: false,
   ...over,
 });

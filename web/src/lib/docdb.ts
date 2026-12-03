@@ -4,6 +4,10 @@ import type { Fetch } from "./s3";
 
 export const DOCDB_URL = "https://api.allenneuraldynamics.org/v2/metadata_index/data_assets";
 export const PROCESS_NAME = "Zephyr breathing prediction";
+/** Only processed (derived) assets are ever shown, never raw ones. */
+export const PROCESSED = { "data_description.data_level": "derived" };
+/** DocDB filter for every Zephyr inference asset. */
+export const ZEPHYR_FILTER = { "processing.data_processes.name": PROCESS_NAME, ...PROCESSED };
 
 export const PROJECTION = {
   _id: 0,
@@ -16,6 +20,7 @@ export const PROJECTION = {
   "acquisition.experimenters": 1,
   "acquisition.acquisition_start_time": 1,
   "data_description.source_data": 1,
+  "data_description.data_level": 1,
   "processing.data_processes": 1,
 };
 
@@ -87,7 +92,11 @@ export function assetMeta(doc: DocDbRecord): AssetMeta {
 export interface ZephyrProcess {
   camera: string | null;
   sha: string | null;
+  /** S3 folder of the network that made the prediction (holds its qc-reference.json) */
+  networkLocation: string | null;
   qcJson: string | null;
+  /** stem of the video the process read (`.../video.mp4` → `video`): names the output files */
+  videoStem: string | null;
   failed: boolean;
 }
 
@@ -97,8 +106,11 @@ export function zephyrProcesses(doc: DocDbRecord): ZephyrProcess[] {
     .filter((p) => p?.name === PROCESS_NAME)
     .map((p) => ({
       camera: str(p.code?.parameters?.camera),
-      sha: str(p.code?.parameters?.checkpoint_sha256),
+      // newer assets record it under `network`, older ones as `checkpoint_sha256`
+      sha: str(p.code?.parameters?.network?.sha256) ?? str(p.code?.parameters?.checkpoint_sha256),
+      networkLocation: str(p.code?.parameters?.input_assets?.network?.location),
       qcJson: str(p.output_parameters?.qc_json),
+      videoStem: /([^/\\]+)\.[^./\\]+$/.exec(String(p.code?.parameters?.input_location ?? ""))?.[1] ?? null,
       failed: String(p.notes ?? "").includes("PREDICTION FAILED"),
     }));
 }

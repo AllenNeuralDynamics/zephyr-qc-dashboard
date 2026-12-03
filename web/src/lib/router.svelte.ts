@@ -1,5 +1,5 @@
 // Minimal hash router (#/path?query), adapted from aind-curriculum-visualizer.
-// Routes: #/ (sessions), #/session/<asset>/<stem>. Filters and view settings live in the query
+// Routes: #/ (sessions), #/session/<asset>/<stem>, #/s3/<bucket>/<asset folder> (any inference folder). Filters and view settings live in the query
 // so every view is shareable by link.
 
 export interface Route {

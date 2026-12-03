@@ -19,54 +19,6 @@ export function s3Location(url: string): { bucket: string; prefix: string } | nu
   return m ? { bucket: m[1], prefix: decodeURIComponent(m[2]) } : null;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const unxml = (s: string): string =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, e: string) =>
-    e[0] === "#"
-      ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
-      : (ENTITIES[e] ?? all),
-  );
-const tag = (xml: string, name: string): string | null => {
-  const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml);
-  return m ? unxml(m[1]) : null;
-};
-const blocks = (xml: string, name: string): string[] =>
-  Array.from(xml.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "g")), (m) => m[1]);
-
-export interface Listing {
-  keys: { key: string; etag: string; size: number }[];
-  prefixes: string[];
-}
-
-/** Every key (and, with a delimiter, every common prefix) under `prefix`, following pagination. */
-export async function listPrefix(
-  bucket: string,
-  prefix: string,
-  opts: { delimiter?: string } = {},
-  f: Fetch = fetch,
-): Promise<Listing> {
-  const out: Listing = { keys: [], prefixes: [] };
-  let token: string | null = null;
-  do {
-    const q = new URLSearchParams({ "list-type": "2", prefix });
-    if (opts.delimiter) q.set("delimiter", opts.delimiter);
-    if (token) q.set("continuation-token", token);
-    const r = await f(`${bucketUrl(bucket)}/?${q}`);
-    if (!r.ok) throw new Error(`${r.status} listing s3://${bucket}/${prefix}`);
-    const xml = await r.text();
-    for (const c of blocks(xml, "Contents")) {
-      out.keys.push({
-        key: tag(c, "Key") ?? "",
-        etag: (tag(c, "ETag") ?? "").replace(/"/g, ""),
-        size: Number(tag(c, "Size") ?? 0),
-      });
-    }
-    for (const p of blocks(xml, "CommonPrefixes")) out.prefixes.push(tag(p, "Prefix") ?? "");
-    token = tag(xml, "IsTruncated") === "true" ? tag(xml, "NextContinuationToken") : null;
-  } while (token);
-  return out;
-}
-
 /** Bytes `start`–`end` (inclusive) of a public object, as text. */
 export async function fetchRange(url: string, start: number, end: number, f: Fetch = fetch): Promise<string> {
   const r = await f(url, { headers: { Range: `bytes=${start}-${end}` } });

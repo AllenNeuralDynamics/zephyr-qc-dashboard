@@ -1,8 +1,20 @@
 <script lang="ts">
   import { app } from "../lib/app.svelte";
-  import { href, route } from "../lib/router.svelte";
+  import { href, navigate, route } from "../lib/router.svelte";
+  import { folderPath, parseFolder } from "../lib/s3session";
 
   const themeIcon = $derived(app.theme === "light" ? "☀" : app.theme === "dark" ? "☾" : "◐");
+  let link = $state("");
+  let linkBad = $state(false);
+  function openLink(e: SubmitEvent) {
+    e.preventDefault();
+    const f = parseFolder(link);
+    linkBad = !f;
+    if (f) {
+      navigate(folderPath(f));
+      link = "";
+    }
+  }
   const generated = $derived(app.index ? new Date(app.index.generated).toLocaleString() : null);
 </script>
 
@@ -17,6 +29,19 @@
   <button class="jump" onclick={() => (app.paletteOpen = true)}>
     <span class="faint">Jump to session…</span><span class="spacer"></span><span class="kbd">Ctrl K</span>
   </button>
+  <form class="s3open" onsubmit={openLink}>
+    <input
+      type="text"
+      class="mono"
+      placeholder="Open s3://bucket/asset-folder"
+      bind:value={link}
+      oninput={() => (linkBad = false)}
+      aria-label="Open an inference asset from its S3 folder"
+      aria-invalid={linkBad}
+      title="Any public inference asset folder, even one that is not in the index"
+    />
+    {#if linkBad}<span class="faint small">Not an S3 folder link</span>{/if}
+  </form>
   <nav>
     <a class="navitem" class:on={route.current.path.length === 0} href={href([], {})}>Sessions</a>
     <button class="navitem helpbtn" class:on={app.helpOpen} onclick={() => (app.helpOpen = !app.helpOpen)}>About the QC measures</button>
@@ -36,6 +61,15 @@
 </aside>
 
 <style>
+  .s3open {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .s3open input {
+    width: 100%;
+    font-size: 12px;
+  }
   .sidebar {
     display: flex;
     flex-direction: column;
